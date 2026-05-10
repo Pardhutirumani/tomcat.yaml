@@ -1,45 +1,61 @@
-- name: Install Java and Configure Tomcat
+---
+- name: Install Tomcat on Slave Servers
   hosts: all
   become: yes
 
+  vars:
+    tomcat_version: "9.0.117"
+    tomcat_url: "https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.117/bin/apache-tomcat-9.0.117.tar.gz"
+    tomcat_home: "/opt/apache-tomcat-9.0.117"
+
   tasks:
 
-    - name: Install Java 21 Amazon Corretto
+    - name: Install Java 21
       yum:
         name: java-21-amazon-corretto
         state: present
 
-    - name: Download Tomcat 9
+    - name: Download Tomcat
       get_url:
-        url: https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.117/bin/apache-tomcat-9.0.117.tar.gz
-        dest: /tmp/apache-tomcat-9.0.117.tar.gz
+        url: "{{ tomcat_url }}"
+        dest: /tmp/tomcat.tar.gz
 
     - name: Extract Tomcat
       unarchive:
-        src: /tmp/apache-tomcat-9.0.117.tar.gz
+        src: /tmp/tomcat.tar.gz
         dest: /opt/
         remote_src: yes
 
-    - name: Add roles and user to tomcat-users.xml
+    - name: Set execute permission for scripts
+      file:
+        path: "{{ tomcat_home }}/bin"
+        mode: '0755'
+        recurse: yes
+
+    - name: Configure Tomcat users for manager access
       blockinfile:
-        path: /opt/apache-tomcat-9.0.117/conf/tomcat-users.xml
-        insertafter: "</tomcat-users>"
+        path: "{{ tomcat_home }}/conf/tomcat-users.xml"
+        insertbefore: "</tomcat-users>"
         block: |
           <role rolename="manager-gui"/>
           <role rolename="manager-script"/>
           <user username="tomcat" password="admin@123" roles="manager-gui,manager-script"/>
 
-    - name: Remove line 56 from tomcat-users.xml
-      lineinfile:
-        path: /opt/apache-tomcat-9.0.117/conf/tomcat-users.xml
-        state: absent
-        line: ""
-
-    - name: Remove restrictions from context.xml (line 21-22)
-      lineinfile:
-        path: /opt/apache-tomcat-9.0.117/webapps/manager/META-INF/context.xml
-        state: absent
-        regexp: ".*"
+    - name: Enable Manager app access
+      copy:
+        dest: "{{ tomcat_home }}/webapps/manager/META-INF/context.xml"
+        content: |
+          <Context antiResourceLocking="false" privileged="true">
+          </Context>
 
     - name: Start Tomcat
-      shell: /opt/apache-tomcat-9.0.117/bin/startup.sh
+      shell: "nohup {{ tomcat_home }}/bin/startup.sh &"
+
+    - name: Check Tomcat port 8080
+      shell: ss -tulnp | grep 8080
+      register: result
+      ignore_errors: yes
+
+    - name: Show status
+      debug:
+        var: result.stdout
