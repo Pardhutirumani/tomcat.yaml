@@ -1,0 +1,45 @@
+- name: Install Java and Configure Tomcat
+  hosts: all
+  become: yes
+
+  tasks:
+
+    - name: Install Java 21 Amazon Corretto
+      yum:
+        name: java-21-amazon-corretto
+        state: present
+
+    - name: Download Tomcat 9
+      get_url:
+        url: https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.117/bin/apache-tomcat-9.0.117.tar.gz
+        dest: /tmp/apache-tomcat-9.0.117.tar.gz
+
+    - name: Extract Tomcat
+      unarchive:
+        src: /tmp/apache-tomcat-9.0.117.tar.gz
+        dest: /opt/
+        remote_src: yes
+
+    - name: Add roles and user to tomcat-users.xml
+      blockinfile:
+        path: /opt/apache-tomcat-9.0.117/conf/tomcat-users.xml
+        insertafter: "</tomcat-users>"
+        block: |
+          <role rolename="manager-gui"/>
+          <role rolename="manager-script"/>
+          <user username="tomcat" password="admin@123" roles="manager-gui,manager-script"/>
+
+    - name: Remove line 56 from tomcat-users.xml
+      lineinfile:
+        path: /opt/apache-tomcat-9.0.117/conf/tomcat-users.xml
+        state: absent
+        line: ""
+
+    - name: Remove restrictions from context.xml (line 21-22)
+      lineinfile:
+        path: /opt/apache-tomcat-9.0.117/webapps/manager/META-INF/context.xml
+        state: absent
+        regexp: ".*"
+
+    - name: Start Tomcat
+      shell: /opt/apache-tomcat-9.0.117/bin/startup.sh
