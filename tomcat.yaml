@@ -40,7 +40,8 @@
           <role rolename="manager-gui"/>
           <role rolename="manager-script"/>
           <user username="tomcat" password="admin@123" roles="manager-gui,manager-script"/>
-           - name: Enable Manager app access
+
+    - name: Enable Manager app access
       copy:
         dest: "{{ tomcat_home }}/webapps/manager/META-INF/context.xml"
         content: |
@@ -60,15 +61,14 @@
         var: result.stdout
 
 
-
-- hosts: all
+- name: Install Git Package
+  hosts: all
+  become: yes
   connection: ssh
 
   tasks:
+
     - name: Install git package
       yum:
         name: git
         state: present
-                         
-
-                                                                                                
